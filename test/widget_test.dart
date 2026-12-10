@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:travel_diary/app.dart';
 import 'package:travel_diary/models/diary.dart';
@@ -36,6 +36,7 @@ Diary sample(String title, String category, {int? id}) => Diary(
     start: DateTime(2026, 1, 1),
     end: DateTime(2026, 1, 2),
     rating: 5);
+
 void main() {
   test('Diary map round trip', () {
     final d = sample('Beach', 'Nature', id: 1);
@@ -44,6 +45,7 @@ void main() {
     expect(restored.start, d.start);
     expect(restored.id, 1);
   });
+
   test('Provider CRUD and search with fake repository', () async {
     final state = DiaryProvider(FakeRepository());
     await state.save(sample('Beach', 'Nature'));
@@ -58,14 +60,80 @@ void main() {
     expect(state.items.length, 1);
     state.dispose();
   });
-  testWidgets('Home and diary navigation', (tester) async {
+
+  testWidgets('Home and tab navigation', (tester) async {
     await tester.pumpWidget(MultiProvider(providers: [
       ChangeNotifierProvider(create: (_) => DiaryProvider(FakeRepository())),
       ChangeNotifierProvider(create: (_) => ThemeProvider(null))
     ], child: const TravelDiaryApp()));
-    expect(find.text('TravelDiary'), findsOneWidget);
-    await tester.tap(find.text('Diaries'));
+    expect(find.text('Travel Diary'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Diaries'));
     await tester.pumpAndSettle();
-    expect(find.text('My Diaries'), findsOneWidget);
+    expect(find.text('Diaries'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Stats'));
+    await tester.pumpAndSettle();
+    expect(find.text('Travel Statistics'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Settings'), findsOneWidget);
+
+    await tester.tap(find.text('Explore Destination'));
+    await tester.pumpAndSettle();
+    expect(find.text('Find destinations'), findsOneWidget);
+  });
+
+  testWidgets('Create, view, and delete diary flow', (tester) async {
+    final repo = FakeRepository();
+    await tester.pumpWidget(MultiProvider(providers: [
+      ChangeNotifierProvider(create: (_) => DiaryProvider(repo)..load()),
+      ChangeNotifierProvider(create: (_) => ThemeProvider(null))
+    ], child: const TravelDiaryApp()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Add diary'));
+    await tester.pumpAndSettle();
+    expect(find.text('Add Diary'), findsOneWidget);
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Trip title'),
+      'Sunrise Hike',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Destination'),
+      'Mount Bromo',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Your story'),
+      'Amazing view above the clouds.',
+    );
+
+    final saveButton = find.text('Save diary');
+    await tester.scrollUntilVisible(
+      saveButton,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(saveButton);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sunrise Hike'), findsOneWidget);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -300));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Read Diary'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('SUNRISE HIKE'), findsOneWidget);
+    await tester.tap(find.byTooltip('Options'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Delete Diary'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sunrise Hike'), findsNothing);
   });
 }
